@@ -19,12 +19,18 @@ const (
 	Tooling    = "https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck"
 	Impact     = "Govulncheck determined that the vulnerable code isn't called"
 
+	// ImpactUnknown is used when govulncheck cannot determine whether the
+	// vulnerable code is called, e.g., when scanning a binary stripped of
+	// symbol information.
+	ImpactUnknown = "Govulncheck could not determine whether the vulnerable code is called: the scanned artifact lacks symbol information"
+
 	DefaultAuthor = "Unknown Author"
 	DefaultPID    = "Unknown Product"
 
 	// The following are defined by the VEX standard.
-	StatusAffected    = "affected"
-	StatusNotAffected = "not_affected"
+	StatusAffected           = "affected"
+	StatusNotAffected        = "not_affected"
+	StatusUnderInvestigation = "under_investigation"
 
 	// The following are defined by the VEX standard.
 	JustificationNotExecuted = "vulnerable_code_not_in_execute_path"
@@ -69,7 +75,10 @@ type Statement struct {
 	// Products are the products associated with the given vulnerability in the statement.
 	Products []Product `json:"products,omitempty"`
 
-	// The status of the vulnerability. Will be either not_affected or affected for govulncheck.
+	// The status of the vulnerability. Will be not_affected, affected, or
+	// under_investigation for govulncheck. The latter is used when the
+	// evidence is insufficient to decide, e.g., for binaries stripped of
+	// symbol information.
 	Status string `json:"status,omitempty"`
 
 	// If the status is not_affected, this must be filled. The official VEX justification that

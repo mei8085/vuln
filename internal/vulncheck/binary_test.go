@@ -87,3 +87,94 @@ func TestBinary(t *testing.T) {
 		t.Errorf("(-want, +got): %s", diff)
 	}
 }
+
+// TestStrippedBinary checks that scanning a binary without symbol
+// information preserves the confirmed dependency-level risk while
+// marking package usage as approximate and emitting no symbol-level
+// findings.
+func TestStrippedBinary(t *testing.T) {
+	// A stripped binary: modules are known from build info, but
+	// PkgSymbols is empty.
+	bin := &Bin{
+		Modules: []*packages.Module{
+			{Path: "golang.org/entry"},
+			{Path: "golang.org/cmod", Version: "v1.1.3"},
+			{Path: "golang.org/amod", Version: "v1.1.3"},
+			{Path: "golang.org/bmod", Version: "v0.5.0"},
+		},
+		GoVersion: "go1.20",
+		GOOS:      "linux",
+		GOARCH:    "amd64",
+	}
+
+	c, err := newTestClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := &govulncheck.Config{ScanLevel: "symbol"}
+	res, err := binary(context.Background(), test.NewMockHandler(), bin, cfg, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Without symbols, only package-level vulns derived from
+	// vulnerability data can be reported.
+	want := []*Vuln{
+		{Package: &packages.Package{PkgPath: "golang.org/bmod/bvuln"}},
+		{Package: &packages.Package{PkgPath: "golang.org/amod/avuln"}},
+		{Package: &packages.Package{PkgPath: "archive/zip"}},
+	}
+
+	less := func(v1, v2 *Vuln) bool {
+		return (v1.Package.PkgPath + "." + v1.Symbol) < (v2.Package.PkgPath + "." + v2.Symbol)
+	}
+	equal := func(v1, v2 *Vuln) bool {
+		if v1.Symbol != v2.Symbol {
+			return false
+		}
+		if v1.Package != nil && v2.Package != nil {
+			return v1.Package.PkgPath == v2.Package.PkgPath
+		}
+		return true // we don't care about these cases here
+	}
+	if diff := cmp.Diff(want, res.Vulns, cmpopts.SortSlices(less), cmp.Comparer(equal)); diff != "" {
+		t.Errorf("(-want, +got): %s", diff)
+	}
+
+	// Check the emitted findings: module-level findings must be retained
+	// as-is, package-level findings must be marked approximate, and no
+	// symbol-level findings may be emitted.
+	handler := test.NewMockHandler()
+	if err := Binary(context.Background(), handler, bin, cfg, c); err != nil {
+		t.Fatal(err)
+	}
+
+	var module, pkg, sym int
+	for _, f := range handler.FindingMessages {
+		fr := f.Trace[0]
+		switch {
+		case fr.Function != "":
+			sym++
+		case fr.Package != "":
+			pkg++
+			if !f.Approximate {
+				t.Errorf("package finding for %v is not marked approximate", fr.Package)
+			}
+		default:
+			module++
+			if f.Approximate {
+				t.Errorf("module finding for %v must not be marked approximate", fr.Module)
+			}
+		}
+	}
+	if sym != 0 {
+		t.Errorf("got %d symbol-level findings, want 0 for a stripped binary", sym)
+	}
+	if pkg != 3 {
+		t.Errorf("got %d package-level findings, want 3", pkg)
+	}
+	if module != 3 {
+		t.Errorf("got %d module-level findings, want 3", module)
+	}
+}

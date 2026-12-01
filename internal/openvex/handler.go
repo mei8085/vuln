@@ -214,9 +214,18 @@ func statements(h *handler) []Statement {
 
 		// Findings are guaranteed to be at the same level, so we can just check the first element
 		fLevel := foundAtLevel(h.findings[id][0])
-		if fLevel >= scanLevel {
+		switch {
+		case h.findings[id][0].Approximate:
+			// The finding is based on insufficient evidence, e.g., a
+			// binary stripped of symbol information. The dependency is
+			// known to be affected, but whether the vulnerable code is
+			// used could not be determined, so neither an affected nor a
+			// not_affected conclusion is warranted.
+			s.Status = StatusUnderInvestigation
+			s.ImpactStatement = ImpactUnknown
+		case fLevel >= scanLevel:
 			s.Status = StatusAffected
-		} else {
+		default:
 			s.Status = StatusNotAffected
 			s.ImpactStatement = Impact
 			s.Justification = JustificationNotPresent

@@ -163,6 +163,23 @@ type Finding struct {
 	// findings, the trace will contain a single-frame with no symbol or position
 	// information.
 	Trace []*Frame `json:"trace,omitempty"`
+
+	// Approximate is true when the finding was produced with insufficient
+	// evidence to establish how the vulnerable code relates to the scanned
+	// artifact. This happens, for instance, when scanning a binary stripped
+	// of its symbol information: govulncheck can confirm that a vulnerable
+	// module is a dependency of the binary, but it cannot determine whether
+	// vulnerable packages are imported or vulnerable symbols are called.
+	//
+	// An approximate finding must not be interpreted as proof that the
+	// vulnerable code is imported or called. Symmetrically, the absence of
+	// non-approximate findings in such a scan does not imply that the
+	// vulnerable code is absent.
+	//
+	// Findings produced with complete evidence, such as source scans or
+	// binary scans where symbol extraction succeeded, never have
+	// Approximate set.
+	Approximate bool `json:"approximate,omitempty"`
 }
 
 // Frame represents an entry in a finding trace.

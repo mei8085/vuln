@@ -42,13 +42,17 @@ func emitModuleFindings(handler govulncheck.Handler, affVulns affectingVulns) er
 	return nil
 }
 
-// emitPackageFinding emits package-level findings fod vulnerabilities in vulns.
-func emitPackageFindings(handler govulncheck.Handler, vulns []*Vuln) error {
+// emitPackageFindings emits package-level findings for vulnerabilities in
+// vulns. If approximate is true, the findings are marked as approximate to
+// signal that the package usage could not be verified against the scanned
+// artifact (see govulncheck.Finding.Approximate).
+func emitPackageFindings(handler govulncheck.Handler, vulns []*Vuln, approximate bool) error {
 	for _, v := range vulns {
 		if err := handler.Finding(&govulncheck.Finding{
 			OSV:          v.OSV.ID,
 			FixedVersion: FixedVersion(modPath(v.Package.Module), modVersion(v.Package.Module), v.OSV.Affected),
 			Trace:        []*govulncheck.Frame{frameFromPackage(v.Package)},
+			Approximate:  approximate,
 		}); err != nil {
 			return err
 		}

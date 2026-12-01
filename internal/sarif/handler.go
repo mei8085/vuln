@@ -230,6 +230,13 @@ func resultMessage(findings []*govulncheck.Finding, cfg *govulncheck.Config) str
 	main, addition := "", ""
 	const runCallAnalysis = "Run the call-level analysis to understand whether your code actually calls the vulnerabilities."
 	switch {
+	case findings[0].Approximate:
+		// The finding is based on insufficient evidence, e.g., a binary
+		// stripped of symbol information. Report the potential exposure
+		// without asserting that the vulnerable packages are imported or
+		// that the vulnerable symbols are called.
+		main = fmt.Sprintf("may use %d vulnerable package%s (%s)", l, choose("", "s", l == 1), elemList)
+		addition = ", but this could not be verified because the scanned binary lacks symbol information."
 	case frame.Function != "":
 		main = fmt.Sprintf("calls vulnerable functions in %d package%s (%s).", l, choose("", "s", l == 1), elemList)
 	case frame.Package != "":
@@ -252,6 +259,11 @@ const (
 
 func level(f *govulncheck.Finding, cfg *govulncheck.Config) string {
 	fr := f.Trace[0]
+	if f.Approximate {
+		// The finding is based on insufficient evidence, so it must
+		// not be reported as a confirmed (error-level) result.
+		return warningLevel
+	}
 	switch {
 	case cfg.ScanLevel.WantSymbols():
 		if fr.Function != "" {

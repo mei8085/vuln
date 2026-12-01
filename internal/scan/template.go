@@ -26,11 +26,12 @@ type findingSummary struct {
 }
 
 type summaryCounters struct {
-	VulnerabilitiesCalled   int
-	ModulesCalled           int
-	VulnerabilitiesImported int
-	VulnerabilitiesRequired int
-	StdlibCalled            bool
+	VulnerabilitiesCalled      int
+	ModulesCalled              int
+	VulnerabilitiesImported    int
+	VulnerabilitiesRequired    int
+	VulnerabilitiesApproximate int
+	StdlibCalled               bool
 }
 
 func fixupFindings(osvs []*osv.Entry, findings []*findingSummary) {
@@ -97,6 +98,21 @@ func isImported(findings []*findingSummary) bool {
 func isCalled(findings []*findingSummary) bool {
 	for _, f := range findings {
 		if f.Trace[0].Function != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// isApproximate reports whether the findings were produced with
+// insufficient evidence, e.g., when scanning a binary stripped of
+// symbol information. Such findings describe potential exposure
+// derived from vulnerability data rather than verified usage of
+// vulnerable code, so they must not be presented as confirmed
+// imports or calls.
+func isApproximate(findings []*findingSummary) bool {
+	for _, f := range findings {
+		if f.Approximate {
 			return true
 		}
 	}

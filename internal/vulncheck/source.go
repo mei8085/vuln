@@ -91,7 +91,7 @@ func source(ctx context.Context, handler govulncheck.Handler, cfg *govulncheck.C
 	impVulns := importedVulnPackages(affVulns, graph)
 	// Emit information on imported vulnerable packages now as
 	// call graph computation might take a while.
-	if err := emitPackageFindings(handler, impVulns); err != nil {
+	if err := emitPackageFindings(handler, impVulns, false); err != nil {
 		return nil, err
 	}
 

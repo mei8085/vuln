@@ -61,6 +61,12 @@ const (
 	verboseMessage = `'-show verbose' for more details`
 
 	symbolMessage = `'-scan symbol' for more fine grained vulnerability detection`
+
+	noSymbolInfoMessage = `No called vulnerabilities could be confirmed: the scanned binary lacks symbol information.`
+
+	approximateNote = `Note: the following package-level results are approximations derived from vulnerability data. The scanned binary lacks symbol information, so actual package usage could not be verified.`
+
+	unknownCallMessage = `Whether your code calls these vulnerabilities could not be determined: the scanned binary lacks symbol information.`
 )
 
 func (h *TextHandler) Flush() error {
@@ -78,9 +84,12 @@ func (h *TextHandler) Flush() error {
 		return h.err
 	}
 	// We found vulnerabilities when the findings' level matches the scan level.
+	// Approximate findings always imply confirmed vulnerable dependencies,
+	// so they also count as found vulnerabilities.
 	if (isCalled(h.findings) && h.scanLevel == govulncheck.ScanLevelSymbol) ||
 		(isImported(h.findings) && h.scanLevel == govulncheck.ScanLevelPackage) ||
-		(isRequired(h.findings) && h.scanLevel == govulncheck.ScanLevelModule) {
+		(isRequired(h.findings) && h.scanLevel == govulncheck.ScanLevelModule) ||
+		isApproximate(h.findings) {
 		return errVulnerabilitiesFound
 	}
 
@@ -191,13 +200,23 @@ func (h *TextHandler) Finding(finding *govulncheck.Finding) error {
 
 func (h *TextHandler) allVulns(findings []*findingSummary) summaryCounters {
 	byVuln := groupByVuln(findings)
-	var called, imported, required [][]*findingSummary
+	var called, imported, required, approximate [][]*findingSummary
 	mods := map[string]struct{}{}
 	stdlibCalled := false
 	for _, findings := range byVuln {
 		switch {
 		case isCalled(findings):
 			called = append(called, findings)
+			if isStdFindings(findings) {
+				stdlibCalled = true
+			} else {
+				mods[findings[0].Trace[0].Module] = struct{}{}
+			}
+		case isApproximate(findings):
+			// Findings produced with insufficient evidence, e.g., for
+			// binaries stripped of symbol information. They must not be
+			// presented as confirmed imports or calls.
+			approximate = append(approximate, findings)
 			if isStdFindings(findings) {
 				stdlibCalled = true
 			} else {
@@ -213,20 +232,33 @@ func (h *TextHandler) allVulns(findings []*findingSummary) summaryCounters {
 	if h.scanLevel.WantSymbols() {
 		h.style(sectionStyle, "=== Symbol Results ===\n\n")
 		if len(called) == 0 {
-			h.print(noVulnsMessage, "\n\n")
+			if len(approximate) > 0 {
+				// Call-level evidence is unavailable, so don't claim
+				// that no vulnerabilities were found at this level.
+				h.print(noSymbolInfoMessage, "\n\n")
+			} else {
+				h.print(noVulnsMessage, "\n\n")
+			}
 		}
 		for index, findings := range called {
 			h.vulnerability(index, findings)
 		}
 	}
 
-	if h.scanLevel == govulncheck.ScanLevelPackage || (h.scanLevel.WantPackages() && h.showVerbose) {
+	if h.scanLevel == govulncheck.ScanLevelPackage || (h.scanLevel.WantPackages() && (h.showVerbose || len(approximate) > 0)) {
 		h.style(sectionStyle, "=== Package Results ===\n\n")
-		if len(imported) == 0 {
+		if len(imported) == 0 && len(approximate) == 0 {
 			h.print(choose(!h.scanLevel.WantSymbols(), noVulnsMessage, noOtherVulnsMessage), "\n\n")
 		}
 		for index, findings := range imported {
 			h.vulnerability(index, findings)
+		}
+		if len(approximate) > 0 {
+			h.wrap("", approximateNote, 80)
+			h.print("\n\n")
+			for index, findings := range approximate {
+				h.vulnerability(index, findings)
+			}
 		}
 	}
 
@@ -241,11 +273,12 @@ func (h *TextHandler) allVulns(findings []*findingSummary) summaryCounters {
 	}
 
 	return summaryCounters{
-		VulnerabilitiesCalled:   len(called),
-		VulnerabilitiesImported: len(imported),
-		VulnerabilitiesRequired: len(required),
-		ModulesCalled:           len(mods),
-		StdlibCalled:            stdlibCalled,
+		VulnerabilitiesCalled:      len(called),
+		VulnerabilitiesImported:    len(imported),
+		VulnerabilitiesRequired:    len(required),
+		VulnerabilitiesApproximate: len(approximate),
+		ModulesCalled:              len(mods),
+		StdlibCalled:               stdlibCalled,
 	}
 }
 
@@ -268,6 +301,11 @@ func (h *TextHandler) vulnerability(index int, findings []*findingSummary) {
 	h.print("\n")
 	h.style(keyStyle, "  More info:")
 	h.print(" ", findings[0].OSV.DatabaseSpecific.URL, "\n")
+	if isApproximate(findings) {
+		h.print("  ")
+		h.style(keyStyle, "Evidence: ")
+		h.print("approximate (unverified: binary lacks symbol information)", "\n")
+	}
 
 	byModule := groupByModule(findings)
 	first := true
@@ -413,14 +451,24 @@ func symbolPath(t *govulncheck.Frame) string {
 }
 
 func (h *TextHandler) summary(c summaryCounters) {
+	// degraded is true when call-level evidence is unavailable, e.g.,
+	// for binaries stripped of symbol information. In that case, the
+	// impact must not be stated with certainty.
+	degraded := c.VulnerabilitiesApproximate > 0 && c.VulnerabilitiesCalled == 0
+
 	// print short summary of findings identified at the desired level of scan precision
 	var vulnCount int
-	h.print("Your code ", choose(h.scanLevel.WantSymbols(), "is", "may be"), " affected by ")
+	h.print("Your code ", choose(h.scanLevel.WantSymbols() && !degraded, "is", "may be"), " affected by ")
 	switch h.scanLevel {
 	case govulncheck.ScanLevelSymbol:
 		vulnCount = c.VulnerabilitiesCalled
+		if degraded {
+			// Symbol-level evidence is unavailable, so report the
+			// potential (approximate) vulnerabilities instead.
+			vulnCount = c.VulnerabilitiesApproximate
+		}
 	case govulncheck.ScanLevelPackage:
-		vulnCount = c.VulnerabilitiesImported
+		vulnCount = c.VulnerabilitiesImported + c.VulnerabilitiesApproximate
 	case govulncheck.ScanLevelModule:
 		vulnCount = c.VulnerabilitiesRequired
 	}
@@ -455,6 +503,21 @@ func (h *TextHandler) summary(c summaryCounters) {
 }
 
 func (h *TextHandler) summaryOtherVulns(c summaryCounters) string {
+	degraded := c.VulnerabilitiesApproximate > 0 && c.VulnerabilitiesCalled == 0
+	if degraded {
+		// Unknown call relationships must not be presented as confirmed
+		// absences of vulnerable code.
+		var summary strings.Builder
+		if c.VulnerabilitiesRequired > 0 && h.scanLevel.WantPackages() {
+			summary.WriteString("This scan also found ")
+			summary.WriteString(fmt.Sprint(c.VulnerabilitiesRequired))
+			summary.WriteString(choose(c.VulnerabilitiesRequired == 1, ` vulnerability `, ` vulnerabilities `))
+			summary.WriteString("in modules you require. ")
+		}
+		summary.WriteString(unknownCallMessage)
+		return summary.String()
+	}
+
 	var summary strings.Builder
 	if c.VulnerabilitiesRequired+c.VulnerabilitiesImported == 0 {
 		summary.WriteString("This scan found no other vulnerabilities in ")
@@ -487,6 +550,14 @@ func (h *TextHandler) summarySuggestion() string {
 			sugg.WriteString("Use " + verboseMessage + ".")
 		}
 	case govulncheck.ScanLevelPackage:
+		if isApproximate(h.findings) {
+			// Symbol-level scanning cannot refine results when the
+			// scanned binary lacks symbol information.
+			if !h.showVerbose {
+				sugg.WriteString("Use " + verboseMessage + ".")
+			}
+			break
+		}
 		sugg.WriteString("Use " + symbolMessage)
 		if !h.showVerbose {
 			sugg.WriteString(" and " + verboseMessage)

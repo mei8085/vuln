@@ -37,7 +37,11 @@ func Binary(ctx context.Context, handler govulncheck.Handler, bin *Bin, cfg *gov
 	if err != nil {
 		return err
 	}
-	if cfg.ScanLevel.WantSymbols() {
+	// Emit call findings only when symbol information was actually
+	// extracted from the binary. Otherwise, the scan is degraded and
+	// binary() has already reported what is known: the affected
+	// dependencies and the unverified (approximate) package usage.
+	if cfg.ScanLevel.WantSymbols() && len(bin.PkgSymbols) > 0 {
 		return emitCallFindings(handler, binaryCallstacks(vr))
 	}
 	return nil
@@ -102,21 +106,36 @@ func binary(ctx context.Context, handler govulncheck.Handler, bin *Bin, cfg *gov
 		return &Result{}, nil
 	}
 
-	// Group symbols per package to avoid querying affVulns all over again.
-	var pkgSymbols map[string][]string
 	if len(bin.PkgSymbols) == 0 {
 		// The binary exe is stripped. We currently cannot detect inlined
-		// symbols for stripped binaries (see #57764), so we report
-		// vulnerabilities at the go.mod-level precision.
-		pkgSymbols = allKnownVulnerableSymbols(affVulns)
-	} else {
-		pkgSymbols = packagesAndSymbols(bin)
+		// symbols for stripped binaries (see #57764), so we cannot verify
+		// which vulnerable packages are imported nor whether any vulnerable
+		// symbol is called. Report the affected dependencies (already
+		// emitted above at module level) and emit approximate package-level
+		// findings derived from vulnerability data. These findings must not
+		// be presented as confirmed imports or calls.
+		p := &govulncheck.Progress{Message: "warning: binary is stripped of symbol information; package usage of vulnerable dependencies cannot be verified"}
+		if err := handler.Progress(p); err != nil {
+			return nil, err
+		}
+
+		pkgSymbols := allKnownVulnerableSymbols(affVulns)
+		impVulns := binImportedVulnPackages(graph, pkgSymbols, affVulns)
+		if err := emitPackageFindings(handler, impVulns, true); err != nil {
+			return nil, err
+		}
+		// Symbol-level evidence is unavailable, so stop here regardless
+		// of the scan level.
+		return &Result{Vulns: impVulns}, nil
 	}
+
+	// Group symbols per package to avoid querying affVulns all over again.
+	pkgSymbols := packagesAndSymbols(bin)
 
 	impVulns := binImportedVulnPackages(graph, pkgSymbols, affVulns)
 	// Emit information on imported vulnerable packages now to
 	// mimic behavior of source.
-	if err := emitPackageFindings(handler, impVulns); err != nil {
+	if err := emitPackageFindings(handler, impVulns, false); err != nil {
 		return nil, err
 	}
 
