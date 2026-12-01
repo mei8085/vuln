@@ -35,8 +35,12 @@ func (p *purl) String() string {
 }
 
 // purlFromFinding takes a govulncheck finding and generates a purl to the
-// vulnerable dependency.
+// vulnerable dependency. It returns the empty string when the finding does not
+// identify a module, for instance when a converted stream omits the trace.
 func purlFromFinding(f *govulncheck.Finding) string {
+	if f == nil || len(f.Trace) == 0 || f.Trace[0] == nil || f.Trace[0].Module == "" {
+		return ""
+	}
 	purl := purl{
 		name:    f.Trace[0].Module,
 		version: f.Trace[0].Version,

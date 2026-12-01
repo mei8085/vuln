@@ -50,7 +50,22 @@ func RunGovulncheck(ctx context.Context, env []string, r io.Reader, stdout io.Wr
 		handler = th
 	}
 
-	if err := handler.Config(&cfg.Config); err != nil {
+	// In convert mode the config on the command line describes this
+	// conversion, not the scan that produced the input. Its scan level is
+	// just the flag default, so handing it to the SARIF or OpenVEX handler
+	// would let missing symbol information be read as proof that the
+	// vulnerable code is not used. If the input stream carries its own
+	// config, HandleJSON replaces this one and the input's scan level is
+	// used instead.
+	handlerCfg := &cfg.Config
+	if cfg.ScanMode == govulncheck.ScanModeConvert &&
+		(cfg.format == formatSarif || cfg.format == formatOpenVEX) {
+		c := cfg.Config
+		c.ScanLevel = ""
+		handlerCfg = &c
+	}
+
+	if err := handler.Config(handlerCfg); err != nil {
 		return err
 	}
 

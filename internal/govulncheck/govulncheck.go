@@ -86,6 +86,27 @@ type Config struct {
 	ScanMode ScanMode `json:"scan_mode,omitempty"`
 }
 
+// ScanLevelKnown reports whether ScanLevel can be used to interpret findings
+// described by c.
+//
+// A stream may legitimately lack scan level metadata: older producers may not
+// have recorded it, and in convert mode the Config handed to a handler
+// describes the conversion rather than the scan that produced the input. In
+// those cases a finding without a symbol does not mean the vulnerable code is
+// not called, and consumers must not interpret it as such.
+func (c *Config) ScanLevelKnown() bool {
+	if c == nil {
+		return false
+	}
+	// In convert mode the Config is the one for the converting process
+	// unless the input stream supplied its own; its ScanLevel says nothing
+	// about how the converted findings were produced.
+	if c.ScanMode == ScanModeConvert {
+		return false
+	}
+	return c.ScanLevel.IsValid()
+}
+
 // SBOM contains minimal information about the artifacts govulncheck is scanning.
 type SBOM struct {
 	// The go version used by govulncheck when scanning, which also defines
@@ -225,6 +246,21 @@ func (l ScanLevel) WantSymbols() bool { return l == ScanLevelSymbol }
 // WantPackages can be used to check whether the scan level is one that is able
 // to generate package-level findings.
 func (l ScanLevel) WantPackages() bool { return l == ScanLevelPackage || l == ScanLevelSymbol }
+
+// IsValid reports whether l is one of the known scan levels.
+//
+// A Config in a converted or legacy stream may omit ScanLevel, in which case
+// consumers cannot interpret findings that lack a symbol: the absence of a
+// call finding only means something if the scan was known to look for calls.
+// Handlers should treat an invalid level as unknown metadata rather than
+// silently interpreting it as one of the concrete levels.
+func (l ScanLevel) IsValid() bool {
+	switch l {
+	case ScanLevelModule, ScanLevelPackage, ScanLevelSymbol:
+		return true
+	}
+	return false
+}
 
 // ScanMode represents the mode in which a scan occurred. This can
 // be necessary to correctly to interpret findings. For instance,

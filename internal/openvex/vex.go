@@ -18,13 +18,18 @@ const (
 	ContextURI = "https://openvex.dev/ns/v0.2.0"
 	Tooling    = "https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck"
 	Impact     = "Govulncheck determined that the vulnerable code isn't called"
+	// ImpactUnknown is used when the stream does not carry enough information
+	// to decide whether the product is affected. It deliberately makes no
+	// claim about exploitability.
+	ImpactUnknown = "Govulncheck could not determine the impact: the input stream does not contain enough information (for instance, it is missing the scan level or the finding's trace)."
 
 	DefaultAuthor = "Unknown Author"
 	DefaultPID    = "Unknown Product"
 
 	// The following are defined by the VEX standard.
-	StatusAffected    = "affected"
-	StatusNotAffected = "not_affected"
+	StatusAffected           = "affected"
+	StatusNotAffected        = "not_affected"
+	StatusUnderInvestigation = "under_investigation"
 
 	// The following are defined by the VEX standard.
 	JustificationNotExecuted = "vulnerable_code_not_in_execute_path"
@@ -69,7 +74,9 @@ type Statement struct {
 	// Products are the products associated with the given vulnerability in the statement.
 	Products []Product `json:"products,omitempty"`
 
-	// The status of the vulnerability. Will be either not_affected or affected for govulncheck.
+	// The status of the vulnerability. Will be one of affected, not_affected,
+	// or under_investigation. The last is used when the input stream does not
+	// carry enough information to make a definitive claim.
 	Status string `json:"status,omitempty"`
 
 	// If the status is not_affected, this must be filled. The official VEX justification that
@@ -78,6 +85,8 @@ type Statement struct {
 
 	// If the status is not_affected, this must be filled. For govulncheck, this will always be:
 	// "Govulncheck determined that the vulnerable code isn't called"
+	// If the status is under_investigation, this is filled with an explanation
+	// that govulncheck could not make a determination.
 	ImpactStatement string `json:"impact_statement,omitempty"`
 }
 

@@ -40,13 +40,20 @@ type handler struct {
 
 func NewHandler(w io.Writer) *handler {
 	return &handler{
-		w:        w,
+		w: w,
+		// Start with an empty config so that the handler stays usable when a
+		// stream (for instance a converted one) never sends one.
+		cfg:      &govulncheck.Config{},
 		osvs:     make(map[string]*osv.Entry),
 		findings: make(map[string][]*govulncheck.Finding),
 	}
 }
 
 func (h *handler) Config(cfg *govulncheck.Config) error {
+	if cfg == nil {
+		// Nothing to record; keep the zero config.
+		return nil
+	}
 	h.cfg = cfg
 	return nil
 }
@@ -61,13 +68,31 @@ func (h *handler) SBOM(s *govulncheck.SBOM) error {
 }
 
 func (h *handler) OSV(e *osv.Entry) error {
+	if e == nil {
+		// A stream may omit or null out OSV entries; findings for them are
+		// still reported, using a minimal synthesized vulnerability.
+		return nil
+	}
 	h.osvs[e.ID] = e
 	return nil
 }
 
+// config returns the handler's config, never nil.
+func (h *handler) config() *govulncheck.Config {
+	if h.cfg == nil {
+		h.cfg = &govulncheck.Config{}
+	}
+	return h.cfg
+}
+
 // foundAtLevel returns the level at which a specific finding is present in the
-// scanned product.
+// scanned product. Findings with no usable trace, or whose first frame does not
+// identify a module, report invalid, meaning the level cannot be determined
+// from the evidence available.
 func foundAtLevel(f *govulncheck.Finding) findingLevel {
+	if f == nil || len(f.Trace) == 0 || f.Trace[0] == nil || f.Trace[0].Module == "" {
+		return invalid
+	}
 	frame := f.Trace[0]
 	if frame.Function != "" {
 		return called
@@ -81,18 +106,19 @@ func foundAtLevel(f *govulncheck.Finding) findingLevel {
 // moreSpecific favors a call finding over a non-call
 // finding and a package finding over a module finding.
 func moreSpecific(f1, f2 *govulncheck.Finding) int {
-	if len(f1.Trace) > 1 && len(f2.Trace) > 1 {
+	t1, t2 := findingFrames(f1), findingFrames(f2)
+	if len(t1) > 1 && len(t2) > 1 {
 		// Both are call stack findings.
 		return 0
 	}
-	if len(f1.Trace) > 1 {
+	if len(t1) > 1 {
 		return -1
 	}
-	if len(f2.Trace) > 1 {
+	if len(t2) > 1 {
 		return 1
 	}
 
-	fr1, fr2 := f1.Trace[0], f2.Trace[0]
+	fr1, fr2 := firstOrEmpty(t1), firstOrEmpty(t2)
 	if fr1.Function != "" && fr2.Function == "" {
 		return -1
 	}
@@ -109,6 +135,9 @@ func moreSpecific(f1, f2 *govulncheck.Finding) int {
 }
 
 func (h *handler) Finding(f *govulncheck.Finding) error {
+	if f == nil {
+		return nil
+	}
 	fs := h.findings[f.OSV]
 	if len(fs) == 0 {
 		fs = []*govulncheck.Finding{f}
@@ -125,6 +154,29 @@ func (h *handler) Finding(f *govulncheck.Finding) error {
 	}
 	h.findings[f.OSV] = fs
 	return nil
+}
+
+// findingFrames returns the non-nil frames of f's trace.
+func findingFrames(f *govulncheck.Finding) []*govulncheck.Frame {
+	if f == nil {
+		return nil
+	}
+	var out []*govulncheck.Frame
+	for _, fr := range f.Trace {
+		if fr != nil {
+			out = append(out, fr)
+		}
+	}
+	return out
+}
+
+// firstOrEmpty returns the first frame of trace, or an empty frame when trace
+// is empty.
+func firstOrEmpty(trace []*govulncheck.Frame) *govulncheck.Frame {
+	if len(trace) == 0 {
+		return &govulncheck.Frame{}
+	}
+	return trace[0]
 }
 
 // Flush is used to print the vex json to w.
@@ -155,18 +207,18 @@ func toVex(h *handler) Document {
 }
 
 // Given a slice of findings, returns those findings as a set of subcomponents
-// that are unique per the vulnerable artifact's PURL.
+// that are unique per the vulnerable artifact's PURL. Findings that do not
+// identify a module do not contribute a subcomponent.
 func subcomponentSet(findings []*govulncheck.Finding) []Component {
 	var scs []Component
 	seen := make(map[string]bool)
 	for _, f := range findings {
 		purl := purlFromFinding(f)
-		if !seen[purl] {
-			scs = append(scs, Component{
-				ID: purlFromFinding(f),
-			})
-			seen[purl] = true
+		if purl == "" || seen[purl] {
+			continue
 		}
+		scs = append(scs, Component{ID: purl})
+		seen[purl] = true
 	}
 	return scs
 }
@@ -175,8 +227,9 @@ func subcomponentSet(findings []*govulncheck.Finding) []Component {
 // vex statements with the proper affected level and justification to match the
 // openVex specification.
 func statements(h *handler) []Statement {
+	cfg := h.config()
 	var scanLevel findingLevel
-	switch h.cfg.ScanLevel {
+	switch cfg.ScanLevel {
 	case govulncheck.ScanLevelModule:
 		scanLevel = required
 	case govulncheck.ScanLevelPackage:
@@ -184,17 +237,32 @@ func statements(h *handler) []Statement {
 	case govulncheck.ScanLevelSymbol:
 		scanLevel = called
 	}
+	// If the scan level is missing or unknown (for instance when converting a
+	// legacy stream that omits it), we cannot decide what a package- or
+	// module-level finding means. We must not fall back to a level at either
+	// end: doing so would silently turn "imported but not called" into
+	// "affected" (or vice versa).
+	levelKnown := cfg.ScanLevelKnown()
 
 	var statements []Statement
-	for id, osv := range h.osvs {
-		// if there are no findings emitted for a given OSV that means that
-		// the vulnerable module is not required at a vulnerable version.
-		if len(h.findings[id]) == 0 {
+	// Iterate over findings rather than OSV entries so that a finding is
+	// never dropped just because its OSV entry was missing from the stream.
+	for id, fss := range h.findings {
+		if len(fss) == 0 {
 			continue
 		}
-		description := osv.Summary
-		if description == "" {
-			description = osv.Details
+		var entry *osv.Entry
+		if e := h.osvs[id]; e != nil {
+			entry = e
+		}
+		description := ""
+		var aliases []string
+		if entry != nil {
+			description = entry.Summary
+			if description == "" {
+				description = entry.Details
+			}
+			aliases = entry.Aliases
 		}
 
 		s := Statement{
@@ -202,21 +270,38 @@ func statements(h *handler) []Statement {
 				ID:          fmt.Sprintf("https://pkg.go.dev/vuln/%s", id),
 				Name:        id,
 				Description: description,
-				Aliases:     osv.Aliases,
+				Aliases:     aliases,
 			},
 			Products: []Product{
 				{
 					Component:     Component{ID: DefaultPID},
-					Subcomponents: subcomponentSet(h.findings[id]),
+					Subcomponents: subcomponentSet(fss),
 				},
 			},
 		}
 
-		// Findings are guaranteed to be at the same level, so we can just check the first element
-		fLevel := foundAtLevel(h.findings[id][0])
-		if fLevel >= scanLevel {
+		// Findings are guaranteed to be at the same level, so we can just
+		// check the first element.
+		fLevel := foundAtLevel(fss[0])
+		switch {
+		case fLevel == invalid:
+			// There is no usable evidence in the finding. Neither an
+			// affected nor a not_affected claim is supported.
+			s.Status = StatusUnderInvestigation
+			s.ImpactStatement = ImpactUnknown
+		case !levelKnown:
+			// We know what the finding says but not what the scan was
+			// looking for. A call is still conclusive evidence of impact;
+			// anything weaker is ambiguous between scan levels.
+			if fLevel == called {
+				s.Status = StatusAffected
+			} else {
+				s.Status = StatusUnderInvestigation
+				s.ImpactStatement = ImpactUnknown
+			}
+		case fLevel >= scanLevel:
 			s.Status = StatusAffected
-		} else {
+		default:
 			s.Status = StatusNotAffected
 			s.ImpactStatement = Impact
 			s.Justification = JustificationNotPresent

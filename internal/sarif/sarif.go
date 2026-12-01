@@ -22,6 +22,13 @@
 // Level. If the symbol was not used but its package was imported, then the
 // Result Level is warning, and so on.
 //
+// When the scan level is unavailable (for instance when converting a legacy
+// stream that omits it, or when the Config describes a conversion rather than
+// the scan that produced the findings), the Level is derived from the evidence
+// in the finding alone, choosing the weakest level any possible scan level
+// would justify. In that case a finding without a symbol is never reported as
+// error solely because a symbol is missing.
+//
 // Each Result is attached to the first line of the go.mod file. Other
 // ArtifactLocations are paths relative to their enclosing modules.
 // Similar to JSON output format, this makes govulncheck sarif locations
