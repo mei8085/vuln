@@ -13,15 +13,17 @@ import (
 )
 
 // FetchVulnerabilities fetches vulnerabilities that affect the supplied modules.
+//
+// A module with a replace directive is still identified by its original path:
+// the replacement only changes the code/version the program is built with, while
+// vulnerability advisories, import paths and fixed versions are keyed to the
+// original module. Querying the replacement path would miss the original
+// module's vulnerabilities and could wrongly attach the replacement's.
 func FetchVulnerabilities(ctx context.Context, c *client.Client, modules []*packages.Module) ([]*ModVulns, error) {
 	mreqs := make([]*client.ModuleRequest, len(modules))
 	for i, mod := range modules {
-		modPath := mod.Path
-		if mod.Replace != nil {
-			modPath = mod.Replace.Path
-		}
 		mreqs[i] = &client.ModuleRequest{
-			Path: modPath,
+			Path: mod.Path,
 		}
 	}
 	resps, err := c.ByModules(ctx, mreqs)

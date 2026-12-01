@@ -106,9 +106,13 @@ func (g *PackageGraph) Modules() []*packages.Module {
 	return mods
 }
 
-// AddModules adds the modules and any replace modules provided.
-// It will ignore modules that have duplicate paths to ones the
-// graph already holds.
+// AddModules adds the modules to the graph. It will ignore modules that
+// have duplicate paths to ones the graph already holds.
+//
+// A replace directive does not introduce a separate dependency: the
+// replacement module is only the code the original module is built with,
+// so it is tracked through the original module's Replace pointer rather
+// than registered under its own (possibly different) path.
 func (g *PackageGraph) AddModules(mods ...*packages.Module) {
 	for _, mod := range mods {
 		if _, found := g.modules[mod.Path]; found {
@@ -116,9 +120,6 @@ func (g *PackageGraph) AddModules(mods ...*packages.Module) {
 			continue
 		}
 		g.modules[mod.Path] = mod
-		if mod.Replace != nil {
-			g.AddModules(mod.Replace)
-		}
 	}
 }
 
@@ -254,18 +255,18 @@ func (e *packageError) Error() string {
 }
 
 func (g *PackageGraph) SBOM() *govulncheck.SBOM {
+	// The SBOM identifies dependencies by their original module path so the
+	// entries match vulnerability advisories and the program's imports. A
+	// replaced module reports the version of the code actually built with.
 	getMod := func(mod *packages.Module) *govulncheck.Module {
-		if mod.Replace != nil {
-			return &govulncheck.Module{
-				Path:    mod.Replace.Path,
-				Version: mod.Replace.Version,
-			}
-		}
-
-		return &govulncheck.Module{
+		gm := &govulncheck.Module{
 			Path:    mod.Path,
 			Version: mod.Version,
 		}
+		if mod.Replace != nil {
+			gm.Version = mod.Replace.Version
+		}
+		return gm
 	}
 
 	var roots []string

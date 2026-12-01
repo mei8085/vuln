@@ -268,10 +268,11 @@ func (aff affectingVulns) ForPackage(module, importPath string) []*osv.Entry {
 		return nil
 	}
 
-	if mod.Module.Replace != nil {
-		// standard libraries do not have a module nor replace module
-		importPath = fmt.Sprintf("%s%s", mod.Module.Replace.Path, strings.TrimPrefix(importPath, mod.Module.Path))
-	}
+	// A replace directive does not change the package's import path: code
+	// keeps importing packages through the original module path and the
+	// vulnerability database describes those same import paths. Match the
+	// import path as-is so the original module's vulnerabilities are found
+	// instead of being looked up under the replacement's (different) path.
 	vulns := mod.Vulns
 	packageVulns := []*osv.Entry{}
 Vuln:

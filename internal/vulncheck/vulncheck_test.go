@@ -299,19 +299,23 @@ func TestVulnsForPackageReplaced(t *testing.T) {
 			},
 		},
 		{
+			// example.mod/a/b is replaced by a different module. The code is
+			// built from the replacement, but the program still imports
+			// example.mod/a/b/... and advisories remain keyed to that path.
 			Module: &packages.Module{
 				Path: "example.mod/a/b",
 				Replace: &packages.Module{
-					Path: "example.mod/b",
+					Path:    "example.mod/b",
+					Version: "v1.0.0",
 				},
 				Version: "v1.0.0",
 			},
 			Vulns: []*osv.Entry{
 				{ID: "c", Affected: []osv.Affected{{
-					Module: osv.Module{Path: "example.mod/b"},
+					Module: osv.Module{Path: "example.mod/a/b"},
 					EcosystemSpecific: osv.EcosystemSpecific{
 						Packages: []osv.Package{{
-							Path: "example.mod/b/c",
+							Path: "example.mod/a/b/c",
 						}},
 					},
 				}}},
@@ -319,13 +323,16 @@ func TestVulnsForPackageReplaced(t *testing.T) {
 		},
 	}
 
+	// The imported package path is unchanged by the replace directive, so the
+	// original module's advisory (id "c") must still be matched. It must not
+	// be looked up under the replacement path nor attributed to example.mod/b.
 	got := aff.ForPackage("example.mod/a/b", "example.mod/a/b/c")
 	want := []*osv.Entry{
 		{ID: "c", Affected: []osv.Affected{{
-			Module: osv.Module{Path: "example.mod/b"},
+			Module: osv.Module{Path: "example.mod/a/b"},
 			EcosystemSpecific: osv.EcosystemSpecific{
 				Packages: []osv.Package{{
-					Path: "example.mod/b/c",
+					Path: "example.mod/a/b/c",
 				}},
 			},
 		}}},

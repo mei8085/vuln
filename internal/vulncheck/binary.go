@@ -218,12 +218,16 @@ func (bin *Bin) SBOM() (sbom *govulncheck.SBOM) {
 
 	sbom.GoVersion = bin.GoVersion
 	for _, mod := range bin.Modules {
+		// Identify the dependency by its original module path (the one the
+		// program imports and advisories are keyed to), but report the
+		// replacement version the binary was actually built with.
+		version := mod.Version
 		if mod.Replace != nil {
-			mod = mod.Replace
+			version = mod.Replace.Version
 		}
 		sbom.Modules = append(sbom.Modules, &govulncheck.Module{
 			Path:    mod.Path,
-			Version: mod.Version,
+			Version: version,
 		})
 	}
 

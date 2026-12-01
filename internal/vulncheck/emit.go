@@ -137,11 +137,15 @@ func pathRelativeToMod(path string, f *FuncNode) string {
 	}
 
 	mod := f.Package.Module
+	// A replace directive only relocates the code on disk: resolve the file
+	// through the replacement's directory while keeping the original module
+	// path for the vendored-directory fallback below.
+	modulePath := mod.Path
 	if mod.Replace != nil {
 		mod = mod.Replace // for replace directive
 	}
 
-	modDir := modDirWithVendor(mod.Dir, path, mod.Path)
+	modDir := modDirWithVendor(mod.Dir, path, modulePath)
 	p, err := filepath.Rel(modDir, path)
 	if err != nil {
 		return ""
@@ -172,13 +176,16 @@ func modDirWithVendor(modDir, path, module string) string {
 func frameFromPackage(pkg *packages.Package) *govulncheck.Frame {
 	fr := &govulncheck.Frame{}
 	if pkg != nil {
+		// Keep the original module path and import path so the trace maps
+		// back to what the program actually imports. A replace directive
+		// only changes the reported version: the version of the code the
+		// binary/source was built with.
 		fr.Module = pkg.Module.Path
 		fr.Version = pkg.Module.Version
 		fr.Package = pkg.PkgPath
-	}
-	if pkg.Module.Replace != nil {
-		fr.Module = pkg.Module.Replace.Path
-		fr.Version = pkg.Module.Replace.Version
+		if pkg.Module.Replace != nil {
+			fr.Version = pkg.Module.Replace.Version
+		}
 	}
 	return fr
 }
@@ -189,8 +196,9 @@ func frameFromModule(mod *packages.Module) *govulncheck.Frame {
 		Version: mod.Version,
 	}
 
+	// Report the original module's identity with the replacement's version,
+	// mirroring package-level and call-level frames.
 	if mod.Replace != nil {
-		fr.Module = mod.Replace.Path
 		fr.Version = mod.Replace.Version
 	}
 

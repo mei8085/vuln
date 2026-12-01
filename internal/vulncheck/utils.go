@@ -296,13 +296,17 @@ func fixNegated(fix string, affected []osv.Affected) bool {
 	return false
 }
 
+// modPath returns the canonical module path used for vulnerability
+// attribution. A replaced module keeps its original path because the
+// vulnerability database, import paths and fixed versions are keyed to it;
+// the replacement only supplies the code (and version) actually built.
 func modPath(mod *packages.Module) string {
-	if mod.Replace != nil {
-		return mod.Replace.Path
-	}
 	return mod.Path
 }
 
+// modVersion returns the version of the code the program is actually built
+// with. For a replaced module that is the replacement's version, which is
+// what affected ranges and fixed versions must be evaluated against.
 func modVersion(mod *packages.Module) string {
 	if mod.Replace != nil {
 		return mod.Replace.Version
