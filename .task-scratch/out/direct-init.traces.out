@@ -1,0 +1,20 @@
+=== Symbol Results ===
+
+Vulnerability #1: VULN-INIT-DIRECT-1
+    Demo vuln reached from thing package init (init-triggered)
+  More info: https://pkg.go.dev/vuln/VULN-INIT-DIRECT-1
+  Module: example.com/vulnlib
+    Found in: example.com/vulnlib@v1.0.0
+    Fixed in: example.com/vulnlib@v1.1.0
+    Example traces found:
+      #1: for function example.com/vulnlib/thing.Dangerous
+        init @ example.com/appdirect/imports.go:5:8
+        init @ example.com/vulnlib/thing/aaa_package.go:5:1
+        init#1 @ example.com/vulnlib/thing/init.go:5:11
+        Dangerous @ example.com/vulnlib/thing/vuln.go:4:6
+
+Your code is affected by 1 vulnerability from 1 module.
+This scan also found 0 vulnerabilities in packages you import and 1
+vulnerability in modules you require, but your code doesn't appear to call these
+vulnerabilities.
+Use '-show verbose' for more details.

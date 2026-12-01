@@ -1,0 +1,15 @@
+=== Symbol Results ===
+
+Vulnerability #1: VULN-INIT-CHAIN-3
+    Demo vuln reached through a transitive blank-import init chain
+  More info: https://pkg.go.dev/vuln/VULN-INIT-CHAIN-3
+  Module: example.com/vulnchain
+    Found in: example.com/vulnchain@v1.0.0
+    Fixed in: example.com/vulnchain@v2.0.0
+    Example traces found:
+      #1: imports.go:5:8: appchain.init calls redirect.init, which eventually calls chainpkg.ChainHit
+
+Your code is affected by 1 vulnerability from 1 module.
+This scan found no other vulnerabilities in packages you import or modules you
+require.
+Use '-show verbose' for more details.

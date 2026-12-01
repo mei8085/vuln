@@ -1,0 +1,13 @@
+=== Package Results ===
+
+Vulnerability #1: VULN-INIT-DIRECT-1
+    Demo vuln reached from thing package init (init-triggered)
+  More info: https://pkg.go.dev/vuln/VULN-INIT-DIRECT-1
+  Module: example.com/vulnlib
+    Found in: example.com/vulnlib@v1.0.0
+    Fixed in: example.com/vulnlib@v1.1.0
+
+Your code may be affected by 1 vulnerability.
+This scan also found 1 vulnerability in modules you require.
+Use '-scan symbol' for more fine grained vulnerability detection and '-show
+verbose' for more details.

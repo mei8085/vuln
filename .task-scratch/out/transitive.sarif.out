@@ -1,0 +1,234 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "govulncheck",
+          "semanticVersion": "v0.0.0-20261117202528-ef4cb2f7cae4",
+          "informationUri": "https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck",
+          "properties": {
+            "protocol_version": "v1.0.0",
+            "scanner_name": "govulncheck",
+            "scanner_version": "v0.0.0-20261117202528-ef4cb2f7cae4",
+            "db": "file:///srv/fb2/mei8085/0666-vuln-11-343ae663/.task-scratch/repro/db",
+            "db_last_modified": "2026-11-03T00:00:00Z",
+            "go_version": "go1.26.11",
+            "scan_level": "symbol",
+            "scan_mode": "source"
+          },
+          "rules": [
+            {
+              "id": "VULN-INIT-CHAIN-3",
+              "shortDescription": {
+                "text": "[VULN-INIT-CHAIN-3] Demo vuln reached through a transitive blank-import init chain"
+              },
+              "fullDescription": {
+                "text": "Demo vuln reached through a transitive blank-import init chain"
+              },
+              "help": {
+                "text": "VULN-INIT-CHAIN-3 is a synthetic finding. The app blank-imports example.com/redirector/redirect, which blank-imports example.com/vulnchain/chainpkg; chainpkg calls ChainHit from a package-level var initializer."
+              },
+              "helpUri": "https://pkg.go.dev/vuln/VULN-INIT-CHAIN-3",
+              "properties": {
+                "tags": []
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "VULN-INIT-CHAIN-3",
+          "level": "error",
+          "message": {
+            "text": "Your code calls vulnerable functions in 1 package (example.com/vulnchain/chainpkg)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "go.mod",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "Findings for vulnerability VULN-INIT-CHAIN-3"
+              }
+            }
+          ],
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "module": "example.com/appchain@",
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "imports.go",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 5,
+                            "startColumn": 8
+                          }
+                        },
+                        "message": {
+                          "text": "example.com/appchain.init"
+                        }
+                      }
+                    },
+                    {
+                      "module": "example.com/redirector@v1.0.0",
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "example.com/redirector@v1.0.0/redirect/redirect.go",
+                            "uriBaseId": "%GOMODCACHE%"
+                          },
+                          "region": {
+                            "startLine": 5,
+                            "startColumn": 8
+                          }
+                        },
+                        "message": {
+                          "text": "example.com/redirector/redirect.init"
+                        }
+                      }
+                    },
+                    {
+                      "module": "example.com/vulnchain@v1.0.0",
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "example.com/vulnchain@v1.0.0/chainpkg/chainpkg.go",
+                            "uriBaseId": "%GOMODCACHE%"
+                          },
+                          "region": {
+                            "startLine": 5,
+                            "startColumn": 23
+                          }
+                        },
+                        "message": {
+                          "text": "example.com/vulnchain/chainpkg.init"
+                        }
+                      }
+                    },
+                    {
+                      "module": "example.com/vulnchain@v1.0.0",
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "example.com/vulnchain@v1.0.0/chainpkg/chainpkg.go",
+                            "uriBaseId": "%GOMODCACHE%"
+                          },
+                          "region": {
+                            "startLine": 8,
+                            "startColumn": 6
+                          }
+                        },
+                        "message": {
+                          "text": "example.com/vulnchain/chainpkg.ChainHit"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ],
+              "message": {
+                "text": "A summarized code flow for vulnerable function example.com/vulnchain/chainpkg.ChainHit"
+              }
+            }
+          ],
+          "stacks": [
+            {
+              "message": {
+                "text": "A call stack for vulnerable function example.com/vulnchain/chainpkg.ChainHit"
+              },
+              "frames": [
+                {
+                  "module": "example.com/appchain@",
+                  "location": {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "imports.go",
+                        "uriBaseId": "%SRCROOT%"
+                      },
+                      "region": {
+                        "startLine": 5,
+                        "startColumn": 8
+                      }
+                    },
+                    "message": {
+                      "text": "example.com/appchain.init"
+                    }
+                  }
+                },
+                {
+                  "module": "example.com/redirector@v1.0.0",
+                  "location": {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "example.com/redirector@v1.0.0/redirect/redirect.go",
+                        "uriBaseId": "%GOMODCACHE%"
+                      },
+                      "region": {
+                        "startLine": 5,
+                        "startColumn": 8
+                      }
+                    },
+                    "message": {
+                      "text": "example.com/redirector/redirect.init"
+                    }
+                  }
+                },
+                {
+                  "module": "example.com/vulnchain@v1.0.0",
+                  "location": {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "example.com/vulnchain@v1.0.0/chainpkg/chainpkg.go",
+                        "uriBaseId": "%GOMODCACHE%"
+                      },
+                      "region": {
+                        "startLine": 5,
+                        "startColumn": 23
+                      }
+                    },
+                    "message": {
+                      "text": "example.com/vulnchain/chainpkg.init"
+                    }
+                  }
+                },
+                {
+                  "module": "example.com/vulnchain@v1.0.0",
+                  "location": {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "example.com/vulnchain@v1.0.0/chainpkg/chainpkg.go",
+                        "uriBaseId": "%GOMODCACHE%"
+                      },
+                      "region": {
+                        "startLine": 8,
+                        "startColumn": 6
+                      }
+                    },
+                    "message": {
+                      "text": "example.com/vulnchain/chainpkg.ChainHit"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "id": "VULN-INIT-DIRECT-1",
+  "modified": "2026-11-01T00:00:00Z",
+  "published": "2026-11-01T00:00:00Z",
+  "summary": "Demo vuln reached from thing package init (init-triggered)",
+  "details": "VULN-INIT-DIRECT-1 is a synthetic finding used to study init-location provenance. The vulnerable symbol example.com/vulnlib/thing.Dangerous is invoked from an explicit init function.",
+  "affected": [
+    {
+      "package": {
+        "name": "example.com/vulnlib",
+        "ecosystem": "Go"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "1.1.0"
+            }
+          ]
+        }
+      ],
+      "ecosystem_specific": {
+        "imports": [
+          {
+            "path": "example.com/vulnlib/thing",
+            "symbols": [
+              "Dangerous"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://example.invalid/VULN-INIT-DIRECT-1"
+    }
+  ],
+  "database_specific": {
+    "url": "https://pkg.go.dev/vuln/VULN-INIT-DIRECT-1"
+  }
+}

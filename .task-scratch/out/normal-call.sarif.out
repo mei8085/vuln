@@ -1,0 +1,219 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "govulncheck",
+          "semanticVersion": "v0.0.0-20261117202528-ef4cb2f7cae4",
+          "informationUri": "https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck",
+          "properties": {
+            "protocol_version": "v1.0.0",
+            "scanner_name": "govulncheck",
+            "scanner_version": "v0.0.0-20261117202528-ef4cb2f7cae4",
+            "db": "file:///srv/fb2/mei8085/0666-vuln-11-343ae663/.task-scratch/repro/db",
+            "db_last_modified": "2026-11-03T00:00:00Z",
+            "go_version": "go1.26.11",
+            "scan_level": "symbol",
+            "scan_mode": "source"
+          },
+          "rules": [
+            {
+              "id": "VULN-INIT-DIRECT-1",
+              "shortDescription": {
+                "text": "[VULN-INIT-DIRECT-1] Demo vuln reached from thing package init (init-triggered)"
+              },
+              "fullDescription": {
+                "text": "Demo vuln reached from thing package init (init-triggered)"
+              },
+              "help": {
+                "text": "VULN-INIT-DIRECT-1 is a synthetic finding used to study init-location provenance. The vulnerable symbol example.com/vulnlib/thing.Dangerous is invoked from an explicit init function."
+              },
+              "helpUri": "https://pkg.go.dev/vuln/VULN-INIT-DIRECT-1",
+              "properties": {
+                "tags": []
+              }
+            },
+            {
+              "id": "VULN-INIT-VAR-2",
+              "shortDescription": {
+                "text": "[VULN-INIT-VAR-2] Demo vuln reached from a package-level variable initializer"
+              },
+              "fullDescription": {
+                "text": "Demo vuln reached from a package-level variable initializer"
+              },
+              "help": {
+                "text": "VULN-INIT-VAR-2 is a synthetic finding. example.com/vulnlib/varinit.Risky is called by a package-level var initializer (var Config = Risky()), which SSA folds into the synthesized package initializer."
+              },
+              "helpUri": "https://pkg.go.dev/vuln/VULN-INIT-VAR-2",
+              "properties": {
+                "tags": []
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "VULN-INIT-DIRECT-1",
+          "level": "error",
+          "message": {
+            "text": "Your code calls vulnerable functions in 1 package (example.com/vulnlib/thing)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "go.mod",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "Findings for vulnerability VULN-INIT-DIRECT-1"
+              }
+            }
+          ],
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "module": "example.com/appnormal@",
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "call.go",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 8,
+                            "startColumn": 17
+                          }
+                        },
+                        "message": {
+                          "text": "example.com/appnormal.callVulnerable"
+                        }
+                      }
+                    },
+                    {
+                      "module": "example.com/vulnlib@v1.0.0",
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "example.com/vulnlib@v1.0.0/thing/vuln.go",
+                            "uriBaseId": "%GOMODCACHE%"
+                          },
+                          "region": {
+                            "startLine": 4,
+                            "startColumn": 6
+                          }
+                        },
+                        "message": {
+                          "text": "example.com/vulnlib/thing.Dangerous"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ],
+              "message": {
+                "text": "A summarized code flow for vulnerable function example.com/vulnlib/thing.Dangerous"
+              }
+            }
+          ],
+          "stacks": [
+            {
+              "message": {
+                "text": "A call stack for vulnerable function example.com/vulnlib/thing.Dangerous"
+              },
+              "frames": [
+                {
+                  "module": "example.com/appnormal@",
+                  "location": {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "main.go",
+                        "uriBaseId": "%SRCROOT%"
+                      },
+                      "region": {
+                        "startLine": 4,
+                        "startColumn": 16
+                      }
+                    },
+                    "message": {
+                      "text": "example.com/appnormal.main"
+                    }
+                  }
+                },
+                {
+                  "module": "example.com/appnormal@",
+                  "location": {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "call.go",
+                        "uriBaseId": "%SRCROOT%"
+                      },
+                      "region": {
+                        "startLine": 8,
+                        "startColumn": 17
+                      }
+                    },
+                    "message": {
+                      "text": "example.com/appnormal.callVulnerable"
+                    }
+                  }
+                },
+                {
+                  "module": "example.com/vulnlib@v1.0.0",
+                  "location": {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "example.com/vulnlib@v1.0.0/thing/vuln.go",
+                        "uriBaseId": "%GOMODCACHE%"
+                      },
+                      "region": {
+                        "startLine": 4,
+                        "startColumn": 6
+                      }
+                    },
+                    "message": {
+                      "text": "example.com/vulnlib/thing.Dangerous"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ruleId": "VULN-INIT-VAR-2",
+          "level": "note",
+          "message": {
+            "text": "Your code depends on 1 vulnerable module (example.com/vulnlib), but doesn't appear to call any of the vulnerable symbols."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "go.mod",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "Findings for vulnerability VULN-INIT-VAR-2"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

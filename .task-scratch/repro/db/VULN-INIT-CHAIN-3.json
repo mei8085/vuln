@@ -1,0 +1,47 @@
+{
+  "id": "VULN-INIT-CHAIN-3",
+  "modified": "2026-11-03T00:00:00Z",
+  "published": "2026-11-03T00:00:00Z",
+  "summary": "Demo vuln reached through a transitive blank-import init chain",
+  "details": "VULN-INIT-CHAIN-3 is a synthetic finding. The app blank-imports example.com/redirector/redirect, which blank-imports example.com/vulnchain/chainpkg; chainpkg calls ChainHit from a package-level var initializer.",
+  "affected": [
+    {
+      "package": {
+        "name": "example.com/vulnchain",
+        "ecosystem": "Go"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "2.0.0"
+            }
+          ]
+        }
+      ],
+      "ecosystem_specific": {
+        "imports": [
+          {
+            "path": "example.com/vulnchain/chainpkg",
+            "symbols": [
+              "ChainHit"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://example.invalid/VULN-INIT-CHAIN-3"
+    }
+  ],
+  "database_specific": {
+    "url": "https://pkg.go.dev/vuln/VULN-INIT-CHAIN-3"
+  }
+}

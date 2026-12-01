@@ -1,0 +1,16 @@
+=== Symbol Results ===
+
+Vulnerability #1: VULN-INIT-VAR-2
+    Demo vuln reached from a package-level variable initializer
+  More info: https://pkg.go.dev/vuln/VULN-INIT-VAR-2
+  Module: example.com/vulnlib
+    Found in: example.com/vulnlib@v1.0.0
+    Fixed in: example.com/vulnlib@v1.2.0
+    Example traces found:
+      #1: imports.go:5:8: appvar.init calls varinit.init, which calls varinit.Risky
+
+Your code is affected by 1 vulnerability from 1 module.
+This scan also found 0 vulnerabilities in packages you import and 1
+vulnerability in modules you require, but your code doesn't appear to call these
+vulnerabilities.
+Use '-show verbose' for more details.

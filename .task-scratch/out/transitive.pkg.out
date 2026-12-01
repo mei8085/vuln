@@ -1,0 +1,13 @@
+=== Package Results ===
+
+Vulnerability #1: VULN-INIT-CHAIN-3
+    Demo vuln reached through a transitive blank-import init chain
+  More info: https://pkg.go.dev/vuln/VULN-INIT-CHAIN-3
+  Module: example.com/vulnchain
+    Found in: example.com/vulnchain@v1.0.0
+    Fixed in: example.com/vulnchain@v2.0.0
+
+Your code may be affected by 1 vulnerability.
+This scan also found 0 vulnerabilities in modules you require.
+Use '-scan symbol' for more fine grained vulnerability detection and '-show
+verbose' for more details.

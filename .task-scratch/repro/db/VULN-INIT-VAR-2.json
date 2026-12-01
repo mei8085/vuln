@@ -1,0 +1,47 @@
+{
+  "id": "VULN-INIT-VAR-2",
+  "modified": "2026-11-02T00:00:00Z",
+  "published": "2026-11-02T00:00:00Z",
+  "summary": "Demo vuln reached from a package-level variable initializer",
+  "details": "VULN-INIT-VAR-2 is a synthetic finding. example.com/vulnlib/varinit.Risky is called by a package-level var initializer (var Config = Risky()), which SSA folds into the synthesized package initializer.",
+  "affected": [
+    {
+      "package": {
+        "name": "example.com/vulnlib",
+        "ecosystem": "Go"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "1.2.0"
+            }
+          ]
+        }
+      ],
+      "ecosystem_specific": {
+        "imports": [
+          {
+            "path": "example.com/vulnlib/varinit",
+            "symbols": [
+              "Risky"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://example.invalid/VULN-INIT-VAR-2"
+    }
+  ],
+  "database_specific": {
+    "url": "https://pkg.go.dev/vuln/VULN-INIT-VAR-2"
+  }
+}
