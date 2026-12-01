@@ -1,0 +1,178 @@
+{
+  "config": {
+    "protocol_version": "v1.0.0",
+    "scanner_name": "govulncheck",
+    "scan_level": "symbol",
+    "scan_mode": "source",
+    "test": true
+  }
+}
+{
+  "osv": {
+    "id": "GO-TEST-ONLY",
+    "modified": "2026-01-01T00:00:00Z",
+    "published": "2026-01-01T00:00:00Z",
+    "summary": "A vulnerability reachable only from test code",
+    "details": "This fake vulnerability is only called by test files.",
+    "affected": [
+      {
+        "package": {
+          "name": "example.com/vulnlib",
+          "ecosystem": "Go"
+        },
+        "ecosystem_specific": {
+          "imports": [
+            {
+              "path": "example.com/vulnlib",
+              "symbols": [
+                "VulnTest"
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "database_specific": {
+      "url": "https://pkg.go.dev/vuln/GO-TEST-ONLY"
+    }
+  }
+}
+{
+  "osv": {
+    "id": "GO-MIXED",
+    "modified": "2026-01-01T00:00:00Z",
+    "published": "2026-01-01T00:00:00Z",
+    "summary": "A vulnerability reachable from both tests and production",
+    "details": "One symbol is only reached by tests, another by production code.",
+    "affected": [
+      {
+        "package": {
+          "name": "example.com/vulnlib",
+          "ecosystem": "Go"
+        },
+        "ecosystem_specific": {
+          "imports": [
+            {
+              "path": "example.com/vulnlib",
+              "symbols": [
+                "VulnTest2",
+                "VulnProd2"
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "database_specific": {
+      "url": "https://pkg.go.dev/vuln/GO-MIXED"
+    }
+  }
+}
+{
+  "osv": {
+    "id": "GO-PROD",
+    "modified": "2026-01-01T00:00:00Z",
+    "published": "2026-01-01T00:00:00Z",
+    "summary": "An ordinary production-reachable vulnerability",
+    "details": "This fake vulnerability is called from production code.",
+    "affected": [
+      {
+        "package": {
+          "name": "example.com/otherlib",
+          "ecosystem": "Go"
+        },
+        "ecosystem_specific": {
+          "imports": [
+            {
+              "path": "example.com/otherlib",
+              "symbols": [
+                "VulnProd"
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "database_specific": {
+      "url": "https://pkg.go.dev/vuln/GO-PROD"
+    }
+  }
+}
+{
+  "finding": {
+    "osv": "GO-TEST-ONLY",
+    "fixed_version": "v1.1.0",
+    "trace": [
+      {
+        "module": "example.com/vulnlib",
+        "version": "v1.0.0",
+        "package": "example.com/vulnlib",
+        "function": "VulnTest"
+      },
+      {
+        "module": "example.com/shop",
+        "package": "example.com/shop",
+        "function": "TestOnly"
+      }
+    ],
+    "test_only": true
+  }
+}
+{
+  "finding": {
+    "osv": "GO-MIXED",
+    "fixed_version": "v1.1.0",
+    "trace": [
+      {
+        "module": "example.com/vulnlib",
+        "version": "v1.0.0",
+        "package": "example.com/vulnlib",
+        "function": "VulnTest2"
+      },
+      {
+        "module": "example.com/shop",
+        "package": "example.com/shop",
+        "function": "TestMixed"
+      }
+    ],
+    "test_only": true
+  }
+}
+{
+  "finding": {
+    "osv": "GO-MIXED",
+    "fixed_version": "v1.1.0",
+    "trace": [
+      {
+        "module": "example.com/vulnlib",
+        "version": "v1.0.0",
+        "package": "example.com/vulnlib",
+        "function": "VulnProd2"
+      },
+      {
+        "module": "example.com/shop",
+        "package": "example.com/shop",
+        "function": "Production"
+      }
+    ]
+  }
+}
+{
+  "finding": {
+    "osv": "GO-PROD",
+    "fixed_version": "v2.1.0",
+    "trace": [
+      {
+        "module": "example.com/otherlib",
+        "version": "v2.0.0",
+        "package": "example.com/otherlib",
+        "function": "VulnProd"
+      },
+      {
+        "module": "example.com/shop",
+        "package": "example.com/shop",
+        "function": "main"
+      }
+    ]
+  }
+}

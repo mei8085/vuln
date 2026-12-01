@@ -1,0 +1,36 @@
+=== Symbol Results ===
+
+Vulnerability #1: GO-TEST-ONLY
+  Reachability: test-only (reachable only from test code; no production execution path reaches this vulnerability)
+    A vulnerability reachable only from test code
+  More info: https://pkg.go.dev/vuln/GO-TEST-ONLY
+  Module: example.com/vulnlib
+    Found in: example.com/vulnlib@v1.0.0
+    Fixed in: example.com/vulnlib@v1.1.0
+    Example traces found:
+      #1: shop.TestOnly calls vulnlib.VulnTest  [test-only]
+
+Vulnerability #2: GO-PROD
+    An ordinary production-reachable vulnerability
+  More info: https://pkg.go.dev/vuln/GO-PROD
+  Module: example.com/otherlib
+    Found in: example.com/otherlib@v2.0.0
+    Fixed in: example.com/otherlib@v2.1.0
+    Example traces found:
+      #1: shop.main calls otherlib.VulnProd
+
+Vulnerability #3: GO-MIXED
+    A vulnerability reachable from both tests and production
+  More info: https://pkg.go.dev/vuln/GO-MIXED
+  Module: example.com/vulnlib
+    Found in: example.com/vulnlib@v1.0.0
+    Fixed in: example.com/vulnlib@v1.1.0
+    Example traces found:
+      #1: shop.Production calls vulnlib.VulnProd2
+      #2: shop.TestMixed calls vulnlib.VulnTest2  [test-only]
+
+Your code is affected by 3 vulnerabilities from 2 modules.
+1 of the called vulnerabilities is reachable only from test code.
+This scan found no other vulnerabilities in packages you import or modules you
+require.
+Use '-show verbose' for more details.

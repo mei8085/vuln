@@ -179,7 +179,16 @@ func calledVulnSymbols(sources []*ssa.Function, affVulns affectingVulns, cg *cal
 
 	// Transform the resulting call graph slice into
 	// vulncheck representation.
-	return vulnCallGraph(filteredSources, filteredSinks, graph)
+	entries, vulns := vulnCallGraph(filteredSources, filteredSinks, graph)
+
+	// Classify each reached sink by the true scope of its reachability:
+	// whether all entry points reaching it belong to test code. This uses
+	// the complete sliced graph above, not the representative display
+	// stack computed later by sourceCallstacks.
+	for _, v := range vulns {
+		v.TestOnly = testOnlyReachable(v, entries)
+	}
+	return entries, vulns
 }
 
 // callGraphSlice computes a slice of callgraph beginning at starts

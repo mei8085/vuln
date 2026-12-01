@@ -26,6 +26,7 @@ const (
 	sectionStyle
 	keyStyle
 	valueStyle
+	testOnlyStyle
 )
 
 // NewtextHandler returns a handler that writes govulncheck output as text.
@@ -194,10 +195,14 @@ func (h *TextHandler) allVulns(findings []*findingSummary) summaryCounters {
 	var called, imported, required [][]*findingSummary
 	mods := map[string]struct{}{}
 	stdlibCalled := false
+	testOnlyCalled := 0
 	for _, findings := range byVuln {
 		switch {
 		case isCalled(findings):
 			called = append(called, findings)
+			if groupTestOnly(findings) {
+				testOnlyCalled++
+			}
 			if isStdFindings(findings) {
 				stdlibCalled = true
 			} else {
@@ -246,6 +251,7 @@ func (h *TextHandler) allVulns(findings []*findingSummary) summaryCounters {
 		VulnerabilitiesRequired: len(required),
 		ModulesCalled:           len(mods),
 		StdlibCalled:            stdlibCalled,
+		VulnerabilitiesTestOnly: testOnlyCalled,
 	}
 }
 
@@ -258,6 +264,12 @@ func (h *TextHandler) vulnerability(index int, findings []*findingSummary) {
 		h.style(osvImportedStyle, findings[0].OSV.ID)
 	}
 	h.print("\n")
+	if groupTestOnly(findings) {
+		h.style(keyStyle, "  Reachability: ")
+		h.style(testOnlyStyle, "test-only")
+		h.style(defaultStyle)
+		h.print(" (reachable only from test code; no production execution path reaches this vulnerability)\n")
+	}
 	h.style(detailsStyle)
 	description := findings[0].OSV.Summary
 	if description == "" {
@@ -382,7 +394,11 @@ func (h *TextHandler) traces(traces []*findingSummary) {
 		h.print("      #", i+1, ": ")
 
 		if !h.showTraces { // show summarized traces
-			h.print(entry.Compact, "\n")
+			h.print(entry.Compact)
+			if entry.TestOnly {
+				h.style(testOnlyStyle, "  [test-only]")
+			}
+			h.print("\n")
 			continue
 		}
 
@@ -400,6 +416,10 @@ func (h *TextHandler) traces(traces []*findingSummary) {
 					h.print(" @ ", symbolPath(t))
 				}
 				h.print("\n")
+			}
+			if entry.TestOnly {
+				h.print("        ")
+				h.style(testOnlyStyle, "[test-only] the complete reachability analysis finds no production path to this symbol\n")
 			}
 		}
 	}
@@ -440,6 +460,14 @@ func (h *TextHandler) summary(c summaryCounters) {
 		}
 	}
 	h.print(".\n")
+
+	// Report how many of the called vulnerabilities are reachable
+	// only through test code entry points.
+	if h.scanLevel.WantSymbols() && c.VulnerabilitiesTestOnly > 0 {
+		h.wrap("", fmt.Sprintf("%d of the called vulnerabilities %s reachable only from test code.",
+			c.VulnerabilitiesTestOnly, choose(c.VulnerabilitiesTestOnly == 1, "is", "are")), 80)
+		h.print("\n")
+	}
 
 	// print summary for vulnerabilities found at other levels of scan precision
 	if other := h.summaryOtherVulns(c); other != "" {
@@ -515,6 +543,8 @@ func (h *TextHandler) style(style style, values ...any) {
 			h.print(colorFaint, fgYellow)
 		case valueStyle:
 			h.print(colorBold, fgCyan)
+		case testOnlyStyle:
+			h.print(colorBold, fgMagenta)
 		}
 	}
 	h.print(values...)

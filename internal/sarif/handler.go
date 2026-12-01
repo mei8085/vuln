@@ -199,10 +199,33 @@ func results(h *handler) []Result {
 			CodeFlows: codeFlows(h, fs),
 			Locations: locs,
 		}
+		if testOnlyGroup(fs) {
+			// The OSV's called symbols are reachable only from test
+			// code. Carry the classification both as a machine-readable
+			// property and in the human-readable message.
+			res.Properties = &ResultProperties{TestOnly: true}
+			res.Message.Text += " Note: the vulnerable code is reachable only from test code; no production execution path reaches it."
+		}
 		results = append(results, res)
 	}
 	sort.SliceStable(results, func(i, j int) bool { return results[i].RuleID < results[j].RuleID }) // for deterministic output
 	return results
+}
+
+// testOnlyGroup reports whether fs contains call-level findings and all
+// of them are classified as reachable only from test code.
+func testOnlyGroup(fs []*govulncheck.Finding) bool {
+	called := 0
+	for _, f := range fs {
+		if f.Trace[0].Function == "" {
+			continue
+		}
+		called++
+		if !f.TestOnly {
+			return false
+		}
+	}
+	return called > 0
 }
 
 func resultMessage(findings []*govulncheck.Finding, cfg *govulncheck.Config) string {
@@ -320,9 +343,13 @@ func stack(h *handler, f *govulncheck.Finding) Stack {
 		frames = append(frames, sf)
 	}
 
+	stackMsg := fmt.Sprintf("A call stack for vulnerable function %s", symbol(trace[0]))
+	if f.TestOnly {
+		stackMsg += " (reachable only from test code)"
+	}
 	return Stack{
 		Frames:  frames,
-		Message: Description{Text: fmt.Sprintf("A call stack for vulnerable function %s", symbol(trace[0]))},
+		Message: Description{Text: stackMsg},
 	}
 }
 
@@ -345,10 +372,23 @@ func codeFlows(h *handler, fs []*govulncheck.Finding) []CodeFlow {
 	var codeFlows []CodeFlow
 	for fr, fs := range m {
 		tfs := threadFlows(h, fs)
+		msg := fmt.Sprintf("A summarized code flow for vulnerable function %s", symbol(&fr))
+		if len(fs) > 0 {
+			allTestOnly := true
+			for _, f := range fs {
+				if !f.TestOnly {
+					allTestOnly = false
+					break
+				}
+			}
+			if allTestOnly {
+				msg += " (reachable only from test code)"
+			}
+		}
 		codeFlows = append(codeFlows, CodeFlow{
 			ThreadFlows: tfs,
 			// TODO: should we instead show the message from govulncheck text output?
-			Message: Description{Text: fmt.Sprintf("A summarized code flow for vulnerable function %s", symbol(&fr))},
+			Message: Description{Text: msg},
 		})
 	}
 	// Sort flows for deterministic output. We sort by message

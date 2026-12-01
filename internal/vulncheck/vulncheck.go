@@ -60,6 +60,17 @@ type Vuln struct {
 	// When the package of symbol is not imported, Package will be
 	// unavailable and set to nil.
 	Package *packages.Package
+
+	// TestOnly reports that CallSink is reachable exclusively from
+	// test code entry points (test functions, external test packages,
+	// or the generated test drivers) when the scan included test files.
+	//
+	// It is computed from the complete sliced call graph and all entry
+	// points reaching the sink, not from the single representative call
+	// stack used for display. It is false whenever the sink is reachable
+	// from at least one production entry point, and always false for
+	// binary results and scans that do not include test code.
+	TestOnly bool
 }
 
 // A FuncNode describes a function in the call graph.
@@ -91,6 +102,30 @@ func (fn *FuncNode) String() string {
 // Pointers are preserved if present.
 func (fn *FuncNode) Receiver() string {
 	return strings.Replace(fn.RecvType, fmt.Sprintf("%s.", fn.Package.PkgPath), "", 1)
+}
+
+// IsTestEntry reports whether the function is an entry point that belongs
+// to the test build of the analyzed program: a test function or helper in
+// a _test.go file, an external test package, a test variant, or the
+// generated test driver.
+//
+// The classification uses the package metadata and the function's source
+// position; it does not depend on which representative call stack is
+// later chosen for display.
+func (fn *FuncNode) IsTestEntry() bool {
+	if fn == nil {
+		return false
+	}
+	if IsTestPackage(fn.Package) {
+		return true
+	}
+	// Fallback for nodes whose package was synthesized by the graph or
+	// whose package metadata does not carry test information: functions
+	// defined in _test.go files are only compiled into test builds.
+	if fn.Pos != nil && strings.HasSuffix(fn.Pos.Filename, "_test.go") {
+		return true
+	}
+	return false
 }
 
 // A CallSite describes a function call.

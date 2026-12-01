@@ -74,6 +74,7 @@ func emitCallFindings(handler govulncheck.Handler, callstacks map[*Vuln]CallStac
 			OSV:          vuln.OSV.ID,
 			FixedVersion: fixed,
 			Trace:        traceFromEntries(stack),
+			TestOnly:     vuln.TestOnly,
 		}); err != nil {
 			return err
 		}

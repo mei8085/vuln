@@ -31,6 +31,38 @@ type summaryCounters struct {
 	VulnerabilitiesImported int
 	VulnerabilitiesRequired int
 	StdlibCalled            bool
+	// VulnerabilitiesTestOnly counts OSV groups whose call-level
+	// findings are all reachable only from test code.
+	VulnerabilitiesTestOnly int
+}
+
+// calledSummaries returns the symbol-level (call) findings in a
+// vulnerability group. Module- and package-level findings have no
+// function frame and are excluded.
+func calledSummaries(group []*findingSummary) []*findingSummary {
+	var called []*findingSummary
+	for _, f := range group {
+		if f.Trace[0].Function != "" {
+			called = append(called, f)
+		}
+	}
+	return called
+}
+
+// groupTestOnly reports whether every call-level finding in group is
+// classified as reachable only from test code. A group without
+// call-level findings (module/package scan) is not test-only.
+func groupTestOnly(group []*findingSummary) bool {
+	called := calledSummaries(group)
+	if len(called) == 0 {
+		return false
+	}
+	for _, f := range called {
+		if !f.TestOnly {
+			return false
+		}
+	}
+	return true
 }
 
 func fixupFindings(osvs []*osv.Entry, findings []*findingSummary) {

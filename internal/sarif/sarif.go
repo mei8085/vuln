@@ -135,6 +135,18 @@ type Result struct {
 	CodeFlows []CodeFlow `json:"codeFlows,omitempty"`
 	// Stacks encode call stacks produced by govulncheck.
 	Stacks []Stack `json:"stacks,omitempty"`
+	// Properties carries govulncheck-specific result metadata,
+	// including the test-only reachability classification.
+	Properties *ResultProperties `json:"properties,omitempty"`
+}
+
+// ResultProperties is the govulncheck-specific property bag attached to
+// a SARIF Result. SARIF property bags may contain arbitrary key/value
+// pairs under "properties".
+type ResultProperties struct {
+	// TestOnly is true when all call-level findings for the OSV are
+	// reachable exclusively from test code entry points.
+	TestOnly bool `json:"testOnly,omitempty"`
 }
 
 // CodeFlow summarizes a detected offending flow of information in terms of

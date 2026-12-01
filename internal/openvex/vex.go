@@ -29,6 +29,10 @@ const (
 	// The following are defined by the VEX standard.
 	JustificationNotExecuted = "vulnerable_code_not_in_execute_path"
 	JustificationNotPresent  = "vulnerable_code_not_present"
+
+	// TestOnlyStatusNotes is the status_notes text used when a
+	// vulnerability is reachable only through test code entry points.
+	TestOnlyStatusNotes = "Govulncheck determined that the vulnerable code is reachable only from test code; no production execution path reaches it."
 )
 
 // Document is the top-level struct for a VEX document.
@@ -79,6 +83,14 @@ type Statement struct {
 	// If the status is not_affected, this must be filled. For govulncheck, this will always be:
 	// "Govulncheck determined that the vulnerable code isn't called"
 	ImpactStatement string `json:"impact_statement,omitempty"`
+
+	// StatusNotes conveys how the status was determined. Govulncheck uses
+	// it to propagate the test-only reachability classification when the
+	// scan included test files: a vulnerability whose called symbols are
+	// reachable exclusively from test code is still "affected" (tests are
+	// part of the scanned program), but the note records that no
+	// production execution path reaches it.
+	StatusNotes string `json:"status_notes,omitempty"`
 }
 
 // Vulnerability captures a vulnerability and its identifiers/aliases.

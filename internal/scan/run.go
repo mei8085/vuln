@@ -30,6 +30,10 @@ func RunGovulncheck(ctx context.Context, env []string, r io.Reader, stdout io.Wr
 		return err
 	}
 
+	// Report whether test files were included so that downstream
+	// formats and consumers can interpret Finding.TestOnly.
+	cfg.Config.Test = cfg.test
+
 	client, err := client.NewClient(cfg.db, nil)
 	if err != nil {
 		return fmt.Errorf("creating client: %w", err)

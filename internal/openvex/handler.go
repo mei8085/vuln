@@ -78,6 +78,22 @@ func foundAtLevel(f *govulncheck.Finding) findingLevel {
 	return required
 }
 
+// testOnlyGroup reports whether fs contains call-level findings and all
+// of them are classified as reachable only from test code.
+func testOnlyGroup(fs []*govulncheck.Finding) bool {
+	called := 0
+	for _, f := range fs {
+		if f.Trace[0].Function == "" {
+			continue
+		}
+		called++
+		if !f.TestOnly {
+			return false
+		}
+	}
+	return called > 0
+}
+
 // moreSpecific favors a call finding over a non-call
 // finding and a package finding over a module finding.
 func moreSpecific(f1, f2 *govulncheck.Finding) int {
@@ -224,6 +240,15 @@ func statements(h *handler) []Statement {
 			if fLevel == imported {
 				s.Justification = JustificationNotExecuted
 			}
+		}
+
+		// When the scan included test code and every called symbol for
+		// this OSV is reachable only from test entry points, record the
+		// classification in the standard status_notes field. The status
+		// stays "affected": test code is part of the scanned program and
+		// the vulnerable symbols are genuinely reached.
+		if s.Status == StatusAffected && testOnlyGroup(h.findings[id]) {
+			s.StatusNotes = TestOnlyStatusNotes
 		}
 		statements = append(statements, s)
 	}

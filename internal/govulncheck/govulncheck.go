@@ -84,6 +84,17 @@ type Config struct {
 	// what to do with it. Valid values are source, binary, query,
 	// and extract.
 	ScanMode ScanMode `json:"scan_mode,omitempty"`
+
+	// Test reports whether the scan included test files of the
+	// analyzed packages (the -test flag in source mode).
+	//
+	// When Test is false, the analysis only considers production
+	// entry points and Finding.TestOnly is always false. When Test
+	// is true, test functions, external test packages, and the
+	// generated test drivers are also entry points, and call-level
+	// findings carry a TestOnly classification based on the full
+	// call graph reachability.
+	Test bool `json:"test,omitempty"`
 }
 
 // SBOM contains minimal information about the artifacts govulncheck is scanning.
@@ -163,6 +174,23 @@ type Finding struct {
 	// findings, the trace will contain a single-frame with no symbol or position
 	// information.
 	Trace []*Frame `json:"trace,omitempty"`
+
+	// TestOnly classifies a call-level (symbol) source finding by the
+	// kinds of entry points from which its vulnerable symbol is reachable.
+	//
+	// It is true only when the vulnerable symbol is reachable exclusively
+	// from test code entry points (test functions, external test packages,
+	// or the generated test drivers) in a scan that included test files.
+	// It is false when the symbol is reachable from at least one production
+	// entry point, and it is always false for scans that do not include test
+	// code and for module- and package-level findings.
+	//
+	// The classification is computed from the complete reachability
+	// analysis over all entry points. It must not be inferred from the
+	// single representative call stack in Trace, which is chosen for
+	// display only and may itself start at a test entry even when a
+	// production path also reaches the symbol.
+	TestOnly bool `json:"test_only,omitempty"`
 }
 
 // Frame represents an entry in a finding trace.
