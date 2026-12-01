@@ -20,6 +20,16 @@ specified by the “go” command found on the PATH. For binaries, the build
 configuration is the one used to build the binary. Note that different build
 configurations may have different known vulnerabilities.
 
+For source analysis, the target operating system and architecture are taken
+from the GOOS and GOARCH environment variables, defaulting to the values
+reported by the “go” command (normally the host platform) when they are not
+set. The same target platform drives package loading, the decision of which
+platform-specific vulnerabilities apply, and the GOOS/GOARCH fields in the
+reported configuration. To scan a program for a different deployment target,
+set GOOS and/or GOARCH, for example:
+
+	GOOS=windows GOARCH=arm64 govulncheck ./...
+
 # Usage
 
 To analyze source code, run govulncheck from the module directory, using the

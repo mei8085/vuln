@@ -79,7 +79,7 @@ func source(ctx context.Context, handler govulncheck.Handler, cfg *govulncheck.C
 		return nil, err
 	}
 
-	affVulns := affectingVulnerabilities(mv, "", "")
+	affVulns := affectingVulnerabilities(mv, graph.GOOS, graph.GOARCH)
 	if err := emitModuleFindings(handler, affVulns); err != nil {
 		return nil, err
 	}

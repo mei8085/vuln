@@ -48,6 +48,10 @@ func Binary(ctx context.Context, handler govulncheck.Handler, bin *Bin, cfg *gov
 // info in Result will be empty.
 func binary(ctx context.Context, handler govulncheck.Handler, bin *Bin, cfg *govulncheck.Config, client *client.Client) (*Result, error) {
 	graph := NewPackageGraph(bin.GoVersion)
+	// Keep the platform on the graph so that package loading, vulnerability
+	// applicability, and reporting describe the same target program.
+	graph.GOOS = bin.GOOS
+	graph.GOARCH = bin.GOARCH
 	mods := append(bin.Modules, graph.GetModule(internal.GoStdModulePath))
 
 	if bin.Main != nil {
@@ -93,7 +97,7 @@ func binary(ctx context.Context, handler govulncheck.Handler, bin *Bin, cfg *gov
 			return nil, err
 		}
 	}
-	affVulns := affectingVulnerabilities(mv, bin.GOOS, bin.GOARCH)
+	affVulns := affectingVulnerabilities(mv, graph.GOOS, graph.GOARCH)
 	if err := emitModuleFindings(handler, affVulns); err != nil {
 		return nil, err
 	}

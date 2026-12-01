@@ -30,6 +30,12 @@ func runSource(ctx context.Context, handler govulncheck.Handler, cfg *config, cl
 		return errNoGoMod
 	}
 	graph := vulncheck.NewPackageGraph(cfg.GoVersion)
+	// Record the target platform on the graph. It matches the platform used
+	// to load the packages below (cfg.env carries the same GOOS/GOARCH, or
+	// the toolchain defaults) and drives vulnerability applicability and the
+	// reported metadata, so all scan levels reason about the same target.
+	graph.GOOS = cfg.GOOS
+	graph.GOARCH = cfg.GOARCH
 	pkgConfig := &packages.Config{
 		Dir:   dir,
 		Tests: cfg.test,

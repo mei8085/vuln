@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"runtime"
 	"runtime/debug"
 	"strings"
 	"time"
@@ -97,12 +98,76 @@ func prepareConfig(ctx context.Context, cfg *config, client *client.Client) {
 			}
 		}
 	}
+	if cfg.ScanMode == govulncheck.ScanModeSource {
+		// Resolve the target platform so that package loading, vulnerability
+		// applicability, and the reported metadata all describe the same target.
+		// An explicitly configured GOOS/GOARCH takes precedence; otherwise the
+		// Go toolchain defaults (normally the host platform) are used.
+		cfg.GOOS, cfg.GOARCH = resolvePlatform(cfg)
+	}
+	if cfg.ScanMode == govulncheck.ScanModeBinary {
+		// In binary mode the target platform is the one recorded in the binary's
+		// build information. It has to be resolved before the Config message is
+		// emitted so the reported metadata matches the analysis. A failure to
+		// read the binary is left to runBinary to report in the normal path;
+		// loadBinary caches the result so the file is parsed only once.
+		if bin, err := cfg.loadBinary(); err == nil {
+			cfg.GOOS, cfg.GOARCH = bin.GOOS, bin.GOARCH
+		}
+	}
 	if bi, ok := debug.ReadBuildInfo(); ok {
 		scannerVersion(cfg, bi)
 	}
 	if mod, err := client.LastModifiedTime(ctx); err == nil {
 		cfg.DBLastModified = &mod
 	}
+}
+
+// resolvePlatform determines the GOOS/GOARCH of the target program. Values
+// explicitly set in the scan environment win; missing or empty values fall
+// back to the Go toolchain defaults reported by "go env", which is the same
+// toolchain that loads the packages, so the fallback is consistent with
+// package loading.
+func resolvePlatform(cfg *config) (goos, goarch string) {
+	// An explicitly empty value is not a valid platform and is treated as
+	// unset so that the toolchain default can take over.
+	if v, ok := cfg.goEnvValue("GOOS"); ok && v != "" {
+		goos = v
+	}
+	if v, ok := cfg.goEnvValue("GOARCH"); ok && v != "" {
+		goarch = v
+	}
+	if goos != "" && goarch != "" {
+		return goos, goarch
+	}
+
+	// Query the toolchain for the defaults. Passing the configured
+	// environment makes "go env" observe the same explicit settings as package
+	// loading instead of reading the host process environment.
+	cmd := exec.Command("go", "env", "GOOS", "GOARCH")
+	cmd.Env = cfg.env
+	if out, err := cmd.Output(); err == nil {
+		lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+		if len(lines) == 2 {
+			if goos == "" {
+				goos = strings.TrimSpace(lines[0])
+			}
+			if goarch == "" {
+				goarch = strings.TrimSpace(lines[1])
+			}
+		}
+	}
+
+	// As a last resort, use the host platform. This keeps the scan usable even
+	// if the go toolchain cannot be invoked, and matches the pre-existing
+	// behavior of relying on the host when no valid explicit platform is given.
+	if goos == "" {
+		goos = runtime.GOOS
+	}
+	if goarch == "" {
+		goarch = runtime.GOARCH
+	}
+	return goos, goarch
 }
 
 // scannerVersion reconstructs the current version of

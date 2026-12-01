@@ -23,7 +23,7 @@ import (
 func runBinary(ctx context.Context, handler govulncheck.Handler, cfg *config, client *client.Client) (err error) {
 	defer derrors.Wrap(&err, "govulncheck")
 
-	bin, err := createBin(cfg.patterns[0])
+	bin, err := cfg.loadBinary()
 	if err != nil {
 		return err
 	}
@@ -33,6 +33,17 @@ func runBinary(ctx context.Context, handler govulncheck.Handler, cfg *config, cl
 		return err
 	}
 	return vulncheck.Binary(ctx, handler, bin, &cfg.Config, client)
+}
+
+// loadBinary parses the configured binary once and caches the result so that
+// reading its build information for the Config and the vulnerability analysis
+// share the same parsed Bin instead of parsing the file twice.
+func (c *config) loadBinary() (*vulncheck.Bin, error) {
+	if !c.binLoaded {
+		c.bin, c.binErr = createBin(c.patterns[0])
+		c.binLoaded = true
+	}
+	return c.bin, c.binErr
 }
 
 func createBin(path string) (*vulncheck.Bin, error) {

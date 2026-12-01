@@ -76,6 +76,18 @@ type Config struct {
 	// vulnerabilities.
 	GoVersion string `json:"go_version,omitempty"`
 
+	// GOOS is the operating system used for analyzing the target program.
+	// In source mode, it is either explicitly set via the GOOS environment
+	// variable or defaults to the Go toolchain's GOOS (the host platform).
+	// In binary mode, it is extracted from the binary's build information.
+	GOOS string `json:"goos,omitempty"`
+
+	// GOARCH is the architecture used for analyzing the target program.
+	// In source mode, it is either explicitly set via the GOARCH environment
+	// variable or defaults to the Go toolchain's GOARCH (the host architecture).
+	// In binary mode, it is extracted from the binary's build information.
+	GOARCH string `json:"goarch,omitempty"`
+
 	// ScanLevel instructs govulncheck to analyze at a specific level of detail.
 	// Valid values include module, package and symbol.
 	ScanLevel ScanLevel `json:"scan_level,omitempty"`

@@ -25,6 +25,13 @@ type PackageGraph struct {
 	topPkgs  []*packages.Package
 	modules  map[string]*packages.Module  // all modules (even replacing ones)
 	packages map[string]*packages.Package // all packages (even dependencies)
+
+	// GOOS and GOARCH identify the platform of the target program. They are
+	// the platform used to load the packages and must be the same platform used
+	// to decide which platform-specific vulnerabilities apply. Empty values
+	// mean the platform is unknown and platform filtering is disabled.
+	GOOS   string
+	GOARCH string
 }
 
 func NewPackageGraph(goVersion string) *PackageGraph {

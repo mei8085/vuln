@@ -14,6 +14,7 @@ import (
 
 	"golang.org/x/tools/go/buildutil"
 	"golang.org/x/vuln/internal/govulncheck"
+	"golang.org/x/vuln/internal/vulncheck"
 )
 
 type config struct {
@@ -27,6 +28,27 @@ type config struct {
 	format   FormatFlag
 	version  bool
 	env      []string
+
+	// bin caches the parsed binary in binary mode so that reading its build
+	// information for the Config and the vulnerability analysis do not parse
+	// the same file twice. binLoaded reports whether the cache is populated.
+	bin       *vulncheck.Bin
+	binErr    error
+	binLoaded bool
+}
+
+// goEnvValue returns the value of the Go environment variable named key from
+// the explicit environment configured for the scan. The last assignment in the
+// slice wins, mirroring the semantics of os/exec's Cmd.Env. It returns the
+// empty string and false if the variable is not explicitly set.
+func (c *config) goEnvValue(key string) (string, bool) {
+	prefix := key + "="
+	for i := len(c.env) - 1; i >= 0; i-- {
+		if val, ok := strings.CutPrefix(c.env[i], prefix); ok {
+			return val, true
+		}
+	}
+	return "", false
 }
 
 func parseFlags(cfg *config, stderr io.Writer, args []string) error {
